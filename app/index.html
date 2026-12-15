@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tweenware</title>
+<link rel="icon" href="icon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>Tweenware</div>
+  <input id="projName" spellcheck="false">
+  <div class="group">
+    <button id="bNew">New</button>
+    <button id="bDemo">Demo</button>
+    <button id="bOpen">Open</button>
+    <button id="bSave">Save</button>
+  </div>
+  <div class="spacer"></div>
+  <button id="bUndo" title="Undo (Ctrl+Z)">↶</button>
+  <button id="bRedo" title="Redo (Ctrl+Y)">↷</button>
+  <button id="bPng">Save frame</button>
+  <button id="bExport" class="primary">Export MP4</button>
+</header>
+
+<main>
+  <aside id="tools">
+    <button id="aImage"><b>▣</b>Media</button>
+    <button id="aText"><b>T</b>Text</button>
+    <button id="aRect"><b>■</b>Box</button>
+    <button id="aEllipse"><b>●</b>Circle</button>
+    <button id="aMusic"><b>♪</b>Music</button>
+    <button id="aMagic"><b>✨</b>Magic cut</button>
+    <button id="aJoints"><b>⚯</b>Joints</button>
+    <button id="aCut"><b>✂</b>Lasso</button>
+  </aside>
+  <section id="stageWrap">
+    <canvas id="stage"></canvas>
+    <div id="hint">Drop pictures, videos or music anywhere</div>
+  </section>
+  <aside id="inspector"></aside>
+</main>
+
+<div id="splitter"></div>
+<footer>
+  <div id="transport">
+    <button id="bStart" title="Back to start (Home)">⏮</button>
+    <button id="bPlay" title="Play / pause (Space)">▶</button>
+    <span id="clock">0.00</span>
+    <label class="chk"><input type="checkbox" id="loop" checked> Loop</label>
+    <div class="spacer"></div>
+    <button id="bSplit" title="Split layer at playhead (S)">Split</button>
+    <button id="bDup" title="Duplicate (Ctrl+D)">Duplicate</button>
+    <button id="bDel" title="Delete (Del)">Delete</button>
+    <label class="chk">Zoom <input type="range" id="zoom" min="30" max="400" value="120"></label>
+  </div>
+  <div id="timeline">
+    <div id="names"></div>
+    <div id="tracks">
+      <div id="tracksInner">
+        <canvas id="ruler"></canvas>
+        <div id="rows"></div>
+        <div id="playhead"></div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<dialog id="cutDlg">
+  <h3>Cut out a part</h3>
+  <p>Draw around the head (or any part). It becomes its own layer with the pivot at the bottom.</p>
+  <canvas id="cutCanvas"></canvas>
+  <div class="dlgRow">
+    <label class="chk"><input type="checkbox" id="cutErase" checked> Remove it from the original</label>
+    <label class="chk"><input type="checkbox" id="cutBop" checked> Add headbop</label>
+    <div class="spacer"></div>
+    <button id="cutReset">Redraw</button>
+    <button id="cutCancel">Cancel</button>
+    <button id="cutOk" class="primary">Cut out</button>
+  </div>
+</dialog>
+
+<dialog id="magicDlg">
+  <h3>Magic cut</h3>
+  <div class="dlgRow chips">
+    <button id="magic-bg">Remove background</button>
+    <button id="magic-part">Grab a part</button>
+  </div>
+  <p id="magicHelp"></p>
+  <canvas id="magicCanvas" class="paint"></canvas>
+  <div class="dlgRow chips">
+    <button id="magic-keep">Green: keep</button>
+    <button id="magic-erase">Red: remove</button>
+    <label class="chk">Brush <input type="range" id="magicSize" min="6" max="80" value="24"></label>
+    <button id="magicReset">Start over</button>
+  </div>
+  <div class="dlgRow">
+    <label class="chk"><input type="checkbox" id="magicErase"> Cut grabbed part out of the original</label>
+    <div class="spacer"></div>
+    <button id="magicCancel">Cancel</button>
+    <button id="magicOk" class="primary">Done</button>
+  </div>
+</dialog>
+
+<dialog id="jointDlg">
+  <h3>Joints</h3>
+  <p>Drag from where it bends to where it ends: neck to top of head, shoulder to hand. Drag the dots to adjust.</p>
+  <div class="dlgRow chips">
+    <button id="jointHead">Auto: head</button>
+    <button id="jointPerson">Auto: head + arms</button>
+    <button id="jointClear">Clear</button>
+  </div>
+  <canvas id="jointCanvas" class="paint"></canvas>
+  <div class="dlgRow">
+    <label class="chk">Part <select id="jointName"><option>Head</option><option>Arm</option><option>Forearm</option><option>Leg</option><option>Tail</option><option>Part</option></select></label>
+    <label class="chk">Thickness <input type="range" id="jointThick" min="4" max="400"></label>
+    <button id="jointDelete">Delete joint</button>
+    <div class="spacer"></div>
+    <button id="jointCancel">Cancel</button>
+    <button id="jointDone" class="primary">Done</button>
+  </div>
+</dialog>
+
+<dialog id="expDlg">
+  <h3>Exporting</h3>
+  <progress id="expBar" max="1" value="0"></progress>
+  <p id="expText"></p>
+  <div class="dlgRow"><div class="spacer"></div><button id="expCancel">Cancel</button></div>
+</dialog>
+
+<div id="toast"></div>
+<input type="file" id="fImage" accept="image/*,video/*,.mp4,.mov,.webm" multiple hidden>
+<input type="file" id="fMusic" accept="audio/*,video/*" hidden>
+<input type="file" id="fProject" accept=".tween,.json" hidden>
+
+<script src="js/core.js"></script>
+<script src="js/render.js"></script>
+<script src="js/media.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/segment.js"></script>
+<script src="js/mp4.js"></script>
+<script src="js/app.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/inspector.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/start.js"></script>
+</body>
+</html>

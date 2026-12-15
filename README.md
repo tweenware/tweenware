@@ -1,0 +1,52 @@
+# Tweenware
+
+A small motion editor for headbops and tween edits. Plain HTML/JS in an Edge or Chrome app window.
+
+**Website:** https://tweenware.github.io/tweenware/
+
+**Install (Windows):** download the zip, extract it, double-click `Install Tweenware.cmd`.
+
+## Fastest headbop
+1. **New**, then drop in a picture (or MP4) and a song.
+2. Select the picture, press **Auto headbop**. It removes the background, finds the neck and starts bopping.
+3. Neck in the wrong spot? Press **Joints** and drag the dots.
+4. Hits off the beat? Click empty canvas: check BPM, use **Tap tempo** or **Beat is here**.
+5. **Export MP4**.
+
+## Magic cut
+- **Remove background** runs by itself. Paint green to keep, red to remove.
+- **Grab a part**: scribble over a head, arm or object to get it as its own layer.
+- Works best on plain or clearly different backgrounds. Busy photos need more painting, or use **Lasso**.
+
+## Joints
+- In **Joints**, drag from where it bends to where it ends (neck to top of head, shoulder to hand).
+- Each joint has a beat motion: bop, nod, swing, wave, pump, stretch.
+- To pose by hand: drag a white dot on the canvas, move the playhead, drag again.
+- Arms bend cleanly when there is a gap between arm and body. If they overlap, grab the arm as its own layer first.
+
+## Video
+Drop in an MP4: it keeps its sound, and you can trim, split, change speed, loop, add joints,
+or remove a single-color (green screen) background.
+
+## Controls
+| Key | Does |
+| --- | --- |
+| Space | play / pause |
+| , and . | step one frame |
+| Arrows (+Shift) | nudge layer |
+| S | split layer |
+| Ctrl+D / Del | duplicate / delete |
+| Ctrl+Z / Ctrl+Y | undo / redo |
+| Mouse wheel on canvas | resize layer |
+| Ctrl+wheel on timeline | zoom |
+
+◇ beside a value adds a keyframe. Click a keyframe on the timeline to change its easing.
+
+## Not in yet
+GIF import, masks, blend modes, AI background removal (especially for busy video backgrounds).
+
+## Files
+`index.html` and `site/` are the website. The app is in `app/`:
+`js/core.js` easing and motions, `js/render.js` drawing, `js/mp4.js` export, `js/app.js` state and files,
+`js/timeline.js`, `js/inspector.js`, `js/stage.js` canvas and cut-out, `js/start.js` demo and shortcuts,
+`js/media.js` video and sound, `js/rig.js` joints, `js/segment.js` magic cut.
