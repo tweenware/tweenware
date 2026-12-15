@@ -1,4 +1,4 @@
-// Timeline: ruler with beats and waveform, one row per layer, draggable clips and keyframes.
+// Timeline: ruler with beats, one row per layer, draggable clips and keyframes.
 const PAD = 8;
 const xOf = t => PAD + t * app.pxPerSec;
 const tOf = x => (x - PAD) / app.pxPerSec;
@@ -50,7 +50,8 @@ function buildTimeline() {
       const a = app.p.layers, i = a.indexOf(l), j = clamp(i + d, 0, a.length - 1);
       [a[i], a[j]] = [a[j], a[i]];
     };
-    name.append(mk(l.visible ? '◉' : '○', 'Show / hide', () => { l.visible = !l.visible; }), label,
+    const sound = l.type === 'audio';
+    name.append(mk(sound ? (l.visible ? '🔊' : '🔇') : (l.visible ? '◉' : '○'), sound ? 'Mute / unmute' : 'Show / hide', () => { l.visible = !l.visible; if (app.playing) restartAudio(); }), label,
       mk('▲', 'Bring forward', () => move(1)), mk('▼', 'Send back', () => move(-1)));
     name.onclick = () => { app.sel = l.id; app.key = null; refresh(); };
     names.append(name);
@@ -60,6 +61,8 @@ function buildTimeline() {
     const clip = document.createElement('div');
     clip.className = `clip ${l.type}` + (l.id === app.sel ? ' sel' : '');
     const left = document.createElement('i'), right = document.createElement('i');
+    const wave = l.type === 'audio' ? document.createElement('canvas') : null;
+    if (wave) { drawWave(wave, l, (l.end - l.start) * app.pxPerSec); clip.append(wave); }
     clip.append(left, right);
     const place = () => { clip.style.left = xOf(l.start) + 'px'; clip.style.width = Math.max(8, (l.end - l.start) * app.pxPerSec) + 'px'; };
     place();
@@ -68,6 +71,7 @@ function buildTimeline() {
       const mode = e.target === left ? 'start' : e.target === right ? 'end' : 'move';
       const x0 = e.clientX, s0 = l.start, e0 = l.end;
       const keys0 = animProps(l).map(p => p.keys.map(x => x.t)), trim0 = l.trim || 0;
+      const timed = l.type === 'video' || l.type === 'audio';
       let moved = false;
       drag(e, ev => {
         const d = (ev.clientX - x0) / app.pxPerSec;
@@ -75,10 +79,14 @@ function buildTimeline() {
         if (!moved) { commit(); moved = true; }
         const min = 1 / app.p.fps;
         if (mode === 'start') {
-          l.start = clamp(magnet(s0 + d), l.type === 'video' ? Math.max(0, s0 - trim0 / l.speed) : 0, l.end - min);
-          if (l.type === 'video') l.trim = Math.max(0, trim0 + (l.start - s0) * l.speed);
+          l.start = clamp(magnet(s0 + d), timed ? Math.max(0, s0 - trim0 / l.speed) : 0, l.end - min);
+          if (timed) l.trim = Math.max(0, trim0 + (l.start - s0) * l.speed);
         }
-        else if (mode === 'end') l.end = clamp(magnet(e0 + d), l.start + min, app.p.dur);
+        else if (mode === 'end') {
+          // A sound that does not loop cannot be stretched past where it runs out.
+          const most = l.type === 'audio' && !l.loop ? l.start + Math.max(min, (l.adur - l.trim) / l.speed) : app.p.dur;
+          l.end = clamp(magnet(e0 + d), l.start + min, Math.min(app.p.dur, most));
+        }
         else {
           l.start = clamp(magnet(s0 + d), 0, app.p.dur - (e0 - s0));
           l.end = l.start + (e0 - s0);
@@ -86,7 +94,7 @@ function buildTimeline() {
           animProps(l).forEach((p, i) => p.keys.forEach((key, j) => { key.t = keys0[i][j] + shift; }));
         }
         place(); draw();
-      }, () => { refresh(); if (moved) scheduleSave(); });
+      }, () => { refresh(); if (moved) { if (app.playing) restartAudio(); scheduleSave(); } });
     };
     track.append(clip);
 
@@ -138,14 +146,6 @@ function drawRuler() {
   g.scale(dpr, dpr);
   g.fillStyle = '#1a1d26'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#ffffff10'; g.fillRect(xOf(0), 0, app.p.dur * app.pxPerSec, h);
-  if (app.peaks && app.p.audio) {
-    g.fillStyle = '#7c5cff99';
-    for (let x = xOf(0); x < xOf(app.p.dur); x++) {
-      const i = Math.floor((tOf(x) + app.p.audio.start) * 100);
-      const v = app.peaks[i] || 0;
-      g.fillRect(x, h - v * 18, 1, v * 18);
-    }
-  }
   const beat = 60 / app.p.bpm;
   g.fillStyle = '#22d3ee';
   for (let i = Math.ceil(-app.p.offset / beat); app.p.offset + i * beat <= app.p.dur; i++) {

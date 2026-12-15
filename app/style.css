@@ -69,6 +69,8 @@ footer{height:260px;background:var(--panel);display:flex;flex-direction:column;m
 .track{height:30px;position:relative;border-bottom:1px solid var(--line)}
 .clip{position:absolute;top:4px;height:22px;border-radius:6px;background:#3b3466;border:1px solid #5a4ec0;cursor:grab}
 .clip.text{background:#1f4a52;border-color:#2c8694}
+.clip.audio{background:#1e4d38;border-color:#3fa06f;overflow:hidden}
+.clip canvas{display:block;width:100%;height:100%;pointer-events:none}
 .clip.video{background:#4d2440;border-color:#a14a82}
 .clip.shape{background:#52361f;border-color:#94602c}
 .clip.sel{border-color:#fff}

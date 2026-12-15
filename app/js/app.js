@@ -9,8 +9,6 @@ const app = {
   playing: false,
   pxPerSec: 120,
   undo: [], redo: [],
-  audioBuffer: null,
-  peaks: null,
 };
 
 const selected = () => app.p.layers.find(l => l.id === app.sel) || null;
@@ -63,11 +61,11 @@ function setTime(t) {
 }
 
 // ---------- playback ----------
-let audioCtx = null, audioNodes = [], playFrom = 0, playClock = 0;
+let audioCtx = null, silence = null, playFrom = 0, playClock = 0;
 
 function stopAudio() {
-  for (const n of audioNodes) try { n.stop(); } catch { }
-  audioNodes = [];
+  silence?.();
+  silence = null;
 }
 function restartAudio() {
   stopAudio();
@@ -76,7 +74,7 @@ function restartAudio() {
   if (hasSound(app.p)) {
     audioCtx ||= new AudioContext();
     audioCtx.resume();
-    audioNodes = scheduleAudio(audioCtx, app.p, app.t);
+    silence = scheduleAudio(audioCtx, app.p, app.t);
   }
 }
 function togglePlay(force) {
@@ -114,19 +112,8 @@ function tick(now) {
 // ---------- audio ----------
 async function ensureAudio() {
   audioCtx ||= new AudioContext();
-  await Promise.all(app.p.layers.filter(l => l.type === 'video').map(l => decodeAsset(audioCtx, l.asset)));
-  const a = app.p.audio;
-  app.audioBuffer = a ? await decodeAsset(audioCtx, a.asset) : null;
-  app.peaks = null;
-  if (app.audioBuffer) {
-    const data = app.audioBuffer.getChannelData(0), per = Math.floor(app.audioBuffer.sampleRate / 100);
-    app.peaks = new Float32Array(Math.ceil(data.length / per));
-    for (let i = 0; i < data.length; i++) {
-      const j = (i / per) | 0, v = Math.abs(data[i]);
-      if (v > app.peaks[j]) app.peaks[j] = v;
-    }
-  }
-  drawRuler();
+  await Promise.all(app.p.layers.filter(l => l.type === 'audio' || l.type === 'video').map(l => decodeAsset(audioCtx, l.asset)));
+  buildTimeline();
 }
 
 // Tempo guess: autocorrelate the rises in loudness.
@@ -163,22 +150,6 @@ const readDataUrl = file => new Promise((res, rej) => {
   r.onerror = rej;
   r.readAsDataURL(file);
 });
-
-async function importMusic(file) {
-  const id = uid();
-  assets[id] = file.slice(0, file.size, file.type || 'audio/mpeg');
-  audioCtx ||= new AudioContext();
-  const buffer = await decodeAsset(audioCtx, id);
-  if (!buffer) { delete assets[id]; return toast('Could not read the sound in that file.'); }
-  commit();
-  app.p.audio = { asset: id, name: file.name, start: 0, volume: 100 };
-  app.p.bpm = detectBpm(buffer);
-  app.sel = null;
-  await ensureAudio();
-  refresh();
-  scheduleSave();
-  toast(`Music added. Guessed ${app.p.bpm} BPM, adjust it on the right if the hits feel off.`);
-}
 
 // ---------- layers ----------
 function addLayer(l) {
@@ -246,7 +217,9 @@ function splitLayer() {
   const c = JSON.parse(JSON.stringify(l));
   c.id = uid();
   c.start = l.end = t;
-  if (l.type === 'video') c.trim = l.trim + (t - l.start) * l.speed;
+  if (l.type === 'video' || l.type === 'audio') c.trim = l.trim + (t - l.start) * l.speed;
+  // A fade belongs to one end of the sound, so each half keeps only its own.
+  if (l.gain) c.fadeIn = l.fadeOut = 0;
   app.p.layers.splice(app.p.layers.indexOf(l) + 1, 0, c);
   app.sel = c.id;
   refresh();
@@ -279,6 +252,7 @@ async function openData(project, found) {
     assets[id] = typeof a === 'string' && !a.startsWith('data:image') ? await (await fetch(a)).blob() : a;
   }
   app.p = Object.assign(newProject(), project);
+  upgradeSound(app.p);
   await Promise.all(app.p.layers.filter(l => l.type === 'image').map(l => loadImage(l.asset)));
   app.sel = app.key = null;
   app.undo.length = app.redo.length = 0;

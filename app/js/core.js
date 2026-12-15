@@ -89,7 +89,7 @@ function behaviorState(list, t, bpm, offset, layerStart = 0) {
 }
 
 function newProject() {
-  return { name: 'Untitled', w: 1080, h: 1920, fps: 30, dur: 6, bg: '#101014', bpm: 128, offset: 0, blur: false, camera: [], layers: [], audio: null };
+  return { name: 'Untitled', w: 1080, h: 1920, fps: 30, dur: 6, bg: '#101014', bpm: 128, offset: 0, blur: false, camera: [], layers: [], master: 100 };
 }
 
 function newLayer(type, extra) {

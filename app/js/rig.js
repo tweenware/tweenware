@@ -7,7 +7,7 @@ function newBone(name, a, b, r, parent = null) {
 }
 
 // Every animatable property of a layer: transform plus joint angles.
-const animProps = l => [...PROPS.map(([k]) => l.props[k]), ...(l.rig || []).map(b => b.rot)];
+const animProps = l => [...PROPS.map(([k]) => l.props[k]), ...(l.rig || []).map(b => b.rot), ...(l.gain ? [l.gain] : [])];
 
 function orderedBones(rig) {
   const depth = b => { let n = 0; for (let c = b; c && c.parent && n < 20; n++) c = rig.find(x => x.id === c.parent); return n; };

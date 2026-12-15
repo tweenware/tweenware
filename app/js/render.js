@@ -107,7 +107,7 @@ function drawSharp(ctx, p, t, k) {
   ctx.rotate(cam.rot * Math.PI / 180);
   ctx.scale(cam.s * cam.sx, cam.s * cam.sy);
   ctx.translate(-p.w / 2, -p.h / 2);
-  for (const l of p.layers) if (activeAt(l, t)) drawLayer(ctx, p, l, t);
+  for (const l of p.layers) if (l.type !== 'audio' && activeAt(l, t)) drawLayer(ctx, p, l, t);
   ctx.restore();
   if (cam.bright > 1.01) {
     ctx.fillStyle = `rgba(255,255,255,${clamp((cam.bright - 1) * .5, 0, .85)})`;

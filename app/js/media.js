@@ -1,4 +1,4 @@
-// Imported video/audio files, video layers and the one audio scheduler used by preview and export.
+// Imported files and video layers.
 const objectUrls = {};
 function assetUrl(id) {
   const a = assets[id];
@@ -64,50 +64,6 @@ async function prepareVideos(p, t) {
   }));
 }
 
-// ---------- sound ----------
-const audioCache = {};    // asset id -> AudioBuffer, or null when the file has no sound
-
-async function decodeAsset(ctx, id) {
-  if (id in audioCache) return audioCache[id];
-  try { audioCache[id] = await ctx.decodeAudioData(await (await assetBlob(id)).arrayBuffer()); }
-  catch { audioCache[id] = null; }
-  return audioCache[id];
-}
-
-const soundingLayers = p => p.layers.filter(l => l.type === 'video' && l.visible && l.volume > 0 && audioCache[l.asset]);
-
-function hasSound(p) { return (p.audio && audioCache[p.audio.asset]) || soundingLayers(p).length > 0; }
-
-// Queue everything audible from project time `from` into an audio context.
-function scheduleAudio(ctx, p, from) {
-  const nodes = [];
-  const make = (buffer, volume) => {
-    const src = ctx.createBufferSource(), gain = ctx.createGain();
-    src.buffer = buffer;
-    gain.gain.value = volume / 100;
-    src.connect(gain).connect(ctx.destination);
-    nodes.push(src);
-    return src;
-  };
-  const t0 = ctx.currentTime;
-  if (p.audio && audioCache[p.audio.asset]) {
-    const buf = audioCache[p.audio.asset], at = from + (p.audio.start || 0);
-    if (at < buf.duration) make(buf, p.audio.volume).start(t0, at);
-  }
-  for (const l of soundingLayers(p)) {
-    if (l.end <= from) continue;
-    const buf = audioCache[l.asset], begin = Math.max(from, l.start);
-    let offset = (begin - l.start) * l.speed + l.trim;
-    if (!l.loop && offset >= buf.duration) continue;
-    const src = make(buf, l.volume);
-    src.playbackRate.value = l.speed;
-    src.loop = l.loop;
-    src.start(t0 + begin - from, offset % buf.duration);
-    src.stop(t0 + l.end - from);
-  }
-  return nodes;
-}
-
 async function importVideo(file) {
   const asset = uid();
   assets[asset] = file.slice(0, file.size, file.type || 'video/mp4');
@@ -121,10 +77,10 @@ async function importVideo(file) {
   const vdur = isFinite(probe.duration) ? probe.duration : app.p.dur;
   const l = centered(newLayer('video', {
     asset, name: (file.name || 'video').replace(/\.\w+$/, ''),
-    vw: probe.videoWidth, vh: probe.videoHeight, vdur, trim: 0, speed: 1, loop: false, volume: 100,
+    vw: probe.videoWidth, vh: probe.videoHeight, vdur, trim: 0, speed: 1, loop: false, ...newSound(),
   }));
   l.props.scale.v = Math.round(Math.min(app.p.w / l.vw, app.p.h / l.vh) * 100);
-  const first = !app.p.layers.length && !app.p.audio;
+  const first = !app.p.layers.length;
   commit();
   if (first) setDuration(Math.min(60, Math.round(vdur * 10) / 10));
   l.end = first ? app.p.dur : Math.min(app.p.dur, vdur);

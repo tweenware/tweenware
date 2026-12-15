@@ -43,7 +43,7 @@ function draw() {
   g.drawImage(frameCanvas, view.x, view.y, app.p.w * view.k, app.p.h * view.k);
   g.shadowBlur = 0;
   const l = selected();
-  if (!l || app.playing || !activeAt(l, app.t)) return;
+  if (!l || l.type === 'audio' || app.playing || !activeAt(l, app.t)) return;
   const hd = handles(l);
   g.strokeStyle = '#22d3ee'; g.lineWidth = 1.5;
   g.beginPath();
@@ -111,7 +111,7 @@ stage.onpointerdown = e => {
   const start = at(e);
   const near = p => Math.hypot(p[0] - start[0], p[1] - start[1]) < 10;
   let l = selected(), mode = null;
-  if (l && activeAt(l, app.t)) {
+  if (l && l.type !== 'audio' && activeAt(l, app.t)) {
     const bone = boneHandles(l).reverse().find(h => near(h.b));
     if (bone) return poseDrag(e, l, bone, start, at);
     const hd = handles(l);
@@ -121,7 +121,7 @@ stage.onpointerdown = e => {
   }
   if (!mode) {
     l = [...app.p.layers].reverse().find(x => {
-      if (!activeAt(x, app.t)) return false;
+      if (x.type === 'audio' || !activeAt(x, app.t)) return false;
       const q = matrixOf(x).inverse().transformPoint({ x: start[0], y: start[1] });
       const [w, h] = layerSize(x);
       return q.x >= 0 && q.y >= 0 && q.x <= w && q.y <= h;
@@ -166,7 +166,7 @@ stage.onpointerdown = e => {
 
 stage.onwheel = e => {
   const l = selected();
-  if (!l) return;
+  if (!l || l.type === 'audio') return;
   e.preventDefault();
   if (!stage.wheeling) commit();
   clearTimeout(stage.wheeling);

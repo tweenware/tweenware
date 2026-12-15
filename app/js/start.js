@@ -52,7 +52,9 @@ async function loadDemo() {
   assets[song] = demoBeat(128, 7.5);
 
   const p = Object.assign(newProject(), { name: 'headbop demo', dur: 7.5, bg: '#14121f' });
-  p.audio = { asset: song, name: 'demo beat', start: 0, volume: 80 };
+  const beatTrack = newAudioLayer(song, 'demo beat', 7.5, { end: p.dur, beat: true });
+  beatTrack.gain.v = 80;
+  p.layers.push(beatTrack);
   const layer = (type, extra, x, y, behaviors = []) => {
     const l = newLayer(type, { ...extra, end: p.dur, behaviors });
     l.props.x.v = x; l.props.y.v = y;
@@ -68,7 +70,7 @@ async function loadDemo() {
   p.camera = [b('flash', 15, 4)];
 
   app.p = p;
-  app.sel = p.layers[2].id;
+  app.sel = p.layers.find(l => l.name === 'head').id;
   app.key = null;
   app.t = 0;
   app.undo.length = app.redo.length = 0;
@@ -160,7 +162,7 @@ addEventListener('keydown', e => {
   else if (k === 'home') setTime(0);
   else if (k === 'end') setTime(app.p.dur);
   else if (k === ',' || k === '.') setTime(snapT(app.t) + (k === '.' ? 1 : -1) / app.p.fps);
-  else if (k.startsWith('arrow') && l) {
+  else if (k.startsWith('arrow') && l && l.type !== 'audio') {
     e.preventDefault();
     const d = e.shiftKey ? 20 : 2;
     const [prop, sign] = { arrowleft: ['x', -1], arrowright: ['x', 1], arrowup: ['y', -1], arrowdown: ['y', 1] }[k];

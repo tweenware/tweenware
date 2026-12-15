@@ -39,8 +39,9 @@ function select(options, value, on) {
   return s;
 }
 
-function setProp(l, k, v) {
-  const p = l.props[k];
+function setProp(l, k, v) { setValue(l.props[k], v); }
+
+function setValue(p, v) {
   if (!p.keys.length) { p.v = v; return; }
   const t = snapT(app.t);
   let key = p.keys.find(x => Math.abs(x.t - t) < .5 / app.p.fps);
@@ -51,9 +52,8 @@ function setProp(l, k, v) {
   }
 }
 
-function propRow(l, [k, label, , step]) {
-  const p = l.props[k];
-  const num = input('number', 0, v => setProp(l, k, v), { step: 1 });
+function propRow(l, [k, label, , step], p = l.props[k]) {
+  const num = input('number', 0, v => setValue(p, v), { step: 1 });
   const kf = el('button', { className: 'kf', title: 'Add / remove keyframe here' });
   const sync = () => {
     if (document.activeElement !== num) num.value = Math.round(evalProp(p, app.t) * 10) / 10;
@@ -83,8 +83,8 @@ function propRow(l, [k, label, , step]) {
   name.className = 'scrub';
   name.onpointerdown = e => {
     const x0 = e.clientX, v0 = evalProp(p, app.t);
-    drag(e, ev => { edit(() => setProp(l, k, Math.round((v0 + (ev.clientX - x0) * step) * 10) / 10)); sync(); },
-      () => { editing = false; refresh(); scheduleSave(); });
+    drag(e, ev => { edit(() => setValue(p, Math.round((v0 + (ev.clientX - x0) * step) * 10) / 10)); sync(); },
+      () => { editing = false; if (app.playing) restartAudio(); refresh(); scheduleSave(); });
   };
   return r;
 }
@@ -175,20 +175,27 @@ function keyframeSection(l) {
 }
 
 function videoControls(l) {
-  const num = (label, key, min, max, step) => {
-    const i = el('input', { type: 'number', value: Math.round(l[key] * 100) / 100, min, max, step });
-    i.onchange = () => { commit(); l[key] = clamp(+i.value || 0, min, max); refresh(); scheduleSave(); };
-    return row(label, i);
-  };
   const out = [
-    num('Speed', 'speed', .25, 4, .25),
-    num('Start at (s)', 'trim', 0, l.vdur, .1),
-    row('Loop', el('input', { type: 'checkbox', checked: l.loop, style: 'width:auto', onchange: e => { edit(() => { l.loop = e.target.checked; }, true); } })),
-    row('Volume', input('range', l.volume, v => { l.volume = v; }, { min: 0, max: 150 })),
     el('div', { className: 'chips' },
       el('button', { textContent: l.key ? 'Keep background' : 'Remove background color', onclick: () => { commit(); l.key = l.key ? null : { color: sampleCorner(l), tol: 14 }; refresh(); scheduleSave(); } }),
       el('button', { textContent: 'Joints', onclick: openJoints })),
   ];
+  out.push(...soundControls(l), el('div', { className: 'chips' }, el('button', {
+    textContent: 'Pull sound onto its own track',
+    onclick: () => {
+      const buf = audioCache[l.asset];
+      if (!buf) return toast('This video has no sound.');
+      commit();
+      const a = newAudioLayer(l.asset, l.name + ' sound', buf.duration, {
+        start: l.start, end: l.end, trim: l.trim, speed: l.speed, loop: l.loop,
+        fadeIn: l.fadeIn, fadeOut: l.fadeOut, bass: l.bass, reverb: l.reverb, gain: JSON.parse(JSON.stringify(l.gain)),
+      });
+      app.p.layers.unshift(a);
+      l.gain = { v: 0, keys: [] };
+      app.sel = a.id; app.key = null;
+      refresh(); soundChanged();
+    },
+  })));
   if (l.key) {
     out.push(row('Color', input('color', l.key.color, v => { l.key.color = v; })),
       row('Range', input('range', l.key.tol, v => { l.key.tol = v; }, { min: 1, max: 60 })),
@@ -242,7 +249,21 @@ function buildInspector() {
   root.textContent = '';
   syncers = [];
   const l = selected(), p = app.p;
-  if (l) {
+  if (l?.type === 'audio') {
+    root.append(el('h4', { textContent: 'Layer' }), row('Name', input('text', l.name, v => { l.name = v; })),
+      ...soundControls(l),
+      el('div', { className: 'chips' },
+        el('button', { textContent: 'Detect BPM from this', onclick: () => {
+          const buf = audioCache[l.asset];
+          if (!buf) return;
+          commit();
+          p.layers.forEach(x => { delete x.beat; });
+          l.beat = true;
+          p.bpm = Math.round(detectBpm(buf) * l.speed * 10) / 10;
+          refresh(); scheduleSave(); toast(`Guessed ${p.bpm} BPM`);
+        } })),
+      keyframeSection(l));
+  } else if (l) {
     root.append(el('h4', { textContent: 'Layer' }), row('Name', input('text', l.name, v => { l.name = v; })));
     if (l.type === 'text') {
       const ta = el('textarea', { rows: 2, value: l.text });
@@ -304,6 +325,13 @@ function buildInspector() {
       row('FPS', select([[30, '30'], [60, '60']], p.fps, v => { p.fps = +v; })),
       row('Background', input('color', p.bg, v => { p.bg = v; })),
       row('Motion blur', el('input', { type: 'checkbox', checked: p.blur, style: 'width:auto', onchange: e => { edit(() => { p.blur = e.target.checked; }, true); } })),
+      el('h4', { textContent: 'Sound' }),
+      row('All volume', (() => {
+        const i = input('range', p.master, v => { p.master = v; }, { min: 0, max: 150 });
+        i.onchange = () => { editing = false; soundChanged(); };
+        return i;
+      })()),
+      el('div', { className: 'chips' }, el('button', { textContent: '+ Add a song or sound', onclick: () => $('fMusic').click() })),
       el('h4', { textContent: 'Beat' }));
     const bpm = el('input', { type: 'number', value: p.bpm, min: 30, max: 300 });
     bpm.onchange = () => { commit(); p.bpm = clamp(+bpm.value || 120, 30, 300); refresh(); scheduleSave(); };
@@ -313,18 +341,6 @@ function buildInspector() {
       el('div', { className: 'chips' },
         el('button', { textContent: 'Tap tempo', onclick: tapTempo }),
         el('button', { textContent: 'Beat is here', title: 'Sets the first beat to the playhead', onclick: () => { commit(); p.offset = Math.round(app.t * 100) / 100; refresh(); scheduleSave(); } })));
-    if (p.audio) {
-      root.append(el('h4', { textContent: 'Music' }), el('div', { className: 'note', textContent: p.audio.name }),
-        row('Volume', input('range', p.audio.volume, v => { p.audio.volume = v; }, { min: 0, max: 150 })),
-        row('Skip to (s)', (() => {
-          const i = el('input', { type: 'number', value: p.audio.start, min: 0, step: .1 });
-          i.onchange = () => { commit(); p.audio.start = Math.max(0, +i.value); refresh(); scheduleSave(); };
-          return i;
-        })()),
-        el('div', { className: 'chips' },
-          el('button', { textContent: 'Detect BPM', onclick: () => { if (!app.audioBuffer) return; commit(); p.bpm = detectBpm(app.audioBuffer); refresh(); scheduleSave(); toast(`Guessed ${p.bpm} BPM`); } }),
-          el('button', { textContent: 'Remove music', onclick: () => { commit(); togglePlay(false); p.audio = null; ensureAudio(); refresh(); scheduleSave(); } })));
-    }
     root.append(behaviorSection(p.camera, 'Whole-screen effects'));
   }
   syncInspector();
