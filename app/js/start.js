@@ -101,6 +101,7 @@ $('bUndo').onclick = () => step(app.undo, app.redo);
 $('bRedo').onclick = () => step(app.redo, app.undo);
 $('bPng').onclick = savePng;
 $('bExport').onclick = doExport;
+$('fps').onchange = () => { commit(); app.p.fps = +$('fps').value; app.t = snapT(app.t); refresh(); scheduleSave(); };
 $('projName').onchange = () => { commit(); app.p.name = $('projName').value; scheduleSave(); };
 
 $('aImage').onclick = () => $('fImage').click();

@@ -11,7 +11,7 @@ A small motion editor for headbops and tween edits. Plain HTML/JS in an Edge or 
 2. Select the picture, press **Auto headbop**. It removes the background, finds the neck and starts bopping.
 3. Neck in the wrong spot? Press **Joints** and drag the dots.
 4. Hits off the beat? Click empty canvas: check BPM, use **Tap tempo** or **Beat is here**.
-5. **Export MP4**.
+5. Pick **30** or **60 fps** next to the button, then **Export MP4**.
 
 ## Magic cut
 - **Remove background** runs by itself. Paint green to keep, red to remove.

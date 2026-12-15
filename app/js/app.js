@@ -47,6 +47,7 @@ function step(from, to) {
 function refresh() {
   if (!selected()) app.sel = null;
   $('projName').value = app.p.name;
+  $('fps').value = app.p.fps;
   buildTimeline();
   buildInspector();
   draw();
