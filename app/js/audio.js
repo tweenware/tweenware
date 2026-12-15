@@ -8,7 +8,7 @@ async function decodeAsset(ctx, id) {
   return audioCache[id];
 }
 
-const newSound = () => ({ gain: { v: 100, keys: [] }, fadeIn: 0, fadeOut: 0, bass: 0, reverb: 0 });
+const newSound = () => ({ gain: { v: 100, keys: [] }, fadeIn: 0, fadeOut: 0, bass: 0, drive: 0, reverb: 0 });
 
 function newAudioLayer(asset, name, adur, extra) {
   return newLayer('audio', { asset, name, adur, trim: 0, speed: 1, loop: false, ...newSound(), ...extra });
@@ -57,13 +57,26 @@ function impulse(ctx) {
   return impulses.get(ctx);
 }
 
+// Distortion shape: more drive pushes the sound harder into clipping, and past 30% it also
+// crushes it into fewer and fewer steps for the "deep fried" sound.
+function driveCurve(drive) {
+  const k = clamp(drive / 100, 0, 1), push = 1 + 45 * k * k, mix = Math.min(1, k * 3);
+  const steps = k > .3 ? Math.pow(2, 9 - (k - .3) / .7 * 7.5) : 0;
+  return Float32Array.from({ length: 8193 }, (_, i) => {
+    const x = i / 4096 - 1;
+    let y = x * (1 - mix) + Math.tanh(x * push) * mix;
+    if (steps) y = Math.round(y * steps) / steps;
+    return y * (1 - .55 * mix);    // distorted sound is much louder, so turn it down to match
+  });
+}
+
 // Queue everything audible from project time `from`. Returns a function that silences it.
 function scheduleAudio(ctx, p, from) {
   const sources = [];
   const master = ctx.createGain();
   master.gain.value = p.master / 100;
   const layers = soundingLayers(p);
-  if (layers.some(l => l.bass > 0 || l.reverb > 0)) {
+  if (layers.some(l => l.bass > 0 || l.drive > 0 || l.reverb > 0)) {
     // Effects can push the mix past full volume; a limiter keeps it from crackling.
     const limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20;
@@ -88,7 +101,13 @@ function scheduleAudio(ctx, p, from) {
     const length = l.end - begin, steps = Math.max(2, Math.ceil(length * 100));
     const curve = Float32Array.from({ length: steps }, (_, i) => gainAt(l, begin + length * i / (steps - 1)));
     gain.gain.setValueCurveAtTime(curve, t0 + begin - from, length);
-    src.connect(bass).connect(gain).connect(master);
+    let tone = src.connect(bass);
+    if (l.drive > 0) {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = driveCurve(l.drive);
+      tone = tone.connect(shaper);
+    }
+    tone.connect(gain).connect(master);
     if (l.reverb > 0) {
       const room = ctx.createConvolver(), wet = ctx.createGain();
       room.buffer = impulse(ctx);
@@ -180,8 +199,8 @@ function soundControls(l) {
     return row(label, i);
   };
   const slider = (label, key, max) => {
-    const out = el('output', { textContent: l[key] });
-    const i = input('range', l[key], v => { l[key] = v; out.textContent = v; }, { min: 0, max });
+    const out = el('output', { textContent: l[key] || 0 });
+    const i = input('range', l[key] || 0, v => { l[key] = v; out.textContent = v; }, { min: 0, max });
     i.onchange = () => { editing = false; soundChanged(); };
     return row(label, i, out);
   };
@@ -189,9 +208,9 @@ function soundControls(l) {
   const volume = propRow(l, ['gain', 'Volume %', 100, .5], l.gain);
   volume.addEventListener('change', soundChanged);
   volume.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') soundChanged(); });
-  const preset = (label, speed, reverb, bass) => el('button', {
+  const preset = (label, speed, reverb, bass, drive = 0) => el('button', {
     textContent: label,
-    onclick: () => change(() => { setSpeed(l, speed); l.reverb = reverb; l.bass = bass; }),
+    onclick: () => change(() => { setSpeed(l, speed); l.reverb = reverb; l.bass = bass; l.drive = drive; }),
   });
   return [
     el('h4', { textContent: 'Sound' }),
@@ -202,9 +221,10 @@ function soundControls(l) {
     num('Start at (s)', l.trim, v => { l.trim = Math.max(0, v); }, { min: 0, step: .1 }),
     row('Loop', el('input', { type: 'checkbox', checked: l.loop, style: 'width:auto', onchange: e => change(() => { l.loop = e.target.checked; }) })),
     slider('Bass boost', 'bass', 24),
+    slider('Distortion', 'drive', 100),
     slider('Reverb', 'reverb', 100),
     el('div', { className: 'chips' },
-      preset('Normal', 1, 0, 0), preset('Slowed + reverb', .85, 45, 3), preset('Sped up', 1.25, 0, 0), preset('Bass boosted', 1, 0, 15)),
+      preset('Normal', 1, 0, 0), preset('Slowed + reverb', .85, 45, 3), preset('Sped up', 1.25, 0, 0), preset('Bass boosted', 1, 0, 15), preset('Deep fried', 1, 0, 20, 70)),
     el('div', { className: 'note', textContent: 'Speed also changes the pitch.' }),
   ];
 }

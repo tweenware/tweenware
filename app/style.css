@@ -67,6 +67,13 @@ footer{height:260px;background:var(--panel);display:flex;flex-direction:column;m
 #tracksInner{position:relative;min-height:100%}
 #ruler{position:sticky;top:0;display:block;z-index:3;cursor:pointer;height:36px}
 .track{height:30px;position:relative;border-bottom:1px solid var(--line)}
+.fxtrack,.name.fxname{height:19px}
+.name.fxname{padding-left:24px;font-size:11px;color:var(--dim)}
+.fxbar{position:absolute;top:2px;height:14px;border-radius:4px;background:#7c5cff40;border:1px solid #9d85ff;cursor:grab;overflow:hidden}
+.fxbar span{display:block;font-size:9px;line-height:12px;padding-left:9px;white-space:nowrap;pointer-events:none;color:#d9d0ff}
+.fxbar i{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;background:#9d85ff}
+.fxbar i:nth-of-type(1){left:0}
+.fxbar i:nth-of-type(2){right:0}
 .clip{position:absolute;top:4px;height:22px;border-radius:6px;background:#3b3466;border:1px solid #5a4ec0;cursor:grab}
 .clip.text{background:#1f4a52;border-color:#2c8694}
 .clip.audio{background:#1e4d38;border-color:#3fa06f;overflow:hidden}

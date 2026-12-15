@@ -71,6 +71,7 @@ function buildTimeline() {
       const mode = e.target === left ? 'start' : e.target === right ? 'end' : 'move';
       const x0 = e.clientX, s0 = l.start, e0 = l.end;
       const keys0 = animProps(l).map(p => p.keys.map(x => x.t)), trim0 = l.trim || 0;
+      const fx0 = JSON.stringify(effectLists(l));
       const timed = l.type === 'video' || l.type === 'audio';
       let moved = false;
       drag(e, ev => {
@@ -80,6 +81,9 @@ function buildTimeline() {
         const min = 1 / app.p.fps;
         if (mode === 'start') {
           l.start = clamp(magnet(s0 + d), timed ? Math.max(0, s0 - trim0 / l.speed) : 0, l.end - min);
+          // Effects keep their moment when the clip's front is trimmed.
+          effectLists(l).forEach((list, i) => list.forEach((b, j) => { const was = JSON.parse(fx0)[i][j]; b.from = was.from; b.dur = was.dur; }));
+          for (const list of effectLists(l)) shiftEffects(list, l.start - s0);
           if (timed) l.trim = Math.max(0, trim0 + (l.start - s0) * l.speed);
         }
         else if (mode === 'end') {
@@ -133,7 +137,9 @@ function buildTimeline() {
       track.append(d);
     }
     rows.append(track);
+    if ($('showFx').checked) for (const [n, r] of effectRows(l)) { names.append(n); rows.append(r); }
   });
+  if ($('showFx').checked) for (const [n, r] of effectRows(null)) { names.append(n); rows.append(r); }
   drawRuler();
   updatePlayhead();
 }

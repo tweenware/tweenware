@@ -14,9 +14,9 @@ function orderedBones(rig) {
   return [...rig].sort((x, y) => depth(x) - depth(y));
 }
 
-function boneMotion(p, bone, t) {
+function boneMotion(p, bone, t, layer) {
   let angle = evalProp(bone.rot, t), stretch = 1;
-  const a = bone.amount / 100;
+  const a = bone.amount / 100 * fxLevel(bone, t, layer.start, layer.end);
   const beat = (t - p.offset) * p.bpm / 60 / bone.rate, n = Math.floor(beat), f = beat - n;
   const env = hitEnv(f), side = ((n % 2) + 2) % 2 ? -1 : 1, mirror = bone.b[0] < bone.a[0] ? 1 : -1;
   switch (bone.motion) {
@@ -34,7 +34,7 @@ function boneMotion(p, bone, t) {
 function boneMatrices(p, l, t) {
   const out = {};
   for (const b of orderedBones(l.rig)) {
-    const { angle, stretch } = boneMotion(p, b, t);
+    const { angle, stretch } = boneMotion(p, b, t, l);
     const dir = Math.atan2(b.b[1] - b.a[1], b.b[0] - b.a[0]) * 180 / Math.PI;
     const base = b.parent && out[b.parent] ? DOMMatrix.fromMatrix(out[b.parent]) : new DOMMatrix();
     out[b.id] = base.translate(b.a[0], b.a[1]).rotate(angle).rotate(dir)

@@ -123,6 +123,7 @@ $('cutReset').onclick = () => { cut.pts = []; paintCut(); };
 $('bPlay').onclick = () => togglePlay();
 $('bStart').onclick = () => setTime(0);
 $('bSplit').onclick = splitLayer;
+$('showFx').onchange = buildTimeline;
 $('bDup').onclick = duplicate;
 $('bDel').onclick = deleteSelection;
 $('zoom').oninput = () => { app.pxPerSec = +$('zoom').value; buildTimeline(); };

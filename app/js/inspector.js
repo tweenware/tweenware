@@ -89,11 +89,12 @@ function propRow(l, [k, label, , step], p = l.props[k]) {
   return r;
 }
 
-function behaviorSection(list, title) {
+function behaviorSection(list, title, l) {
   const wrap = el('div', {}, el('h4', { textContent: title }));
   const chips = el('div', { className: 'chips' });
+  const screen = list === app.p.camera;
   for (const type of BEHAVIORS) {
-    if (list === app.p.camera && ['pop in', 'rainbow', 'flip', 'spin'].includes(type)) continue;
+    if ((screen ? LAYER_ONLY : SCREEN_ONLY).includes(type)) continue;
     const has = list.some(b => b.type === type);
     chips.append(el('button', {
       textContent: type, className: has ? 'on' : '',
@@ -101,12 +102,25 @@ function behaviorSection(list, title) {
         commit();
         const i = list.findIndex(b => b.type === type);
         if (i >= 0) list.splice(i, 1);
-        else list.push({ type, amount: 60, rate: type === 'spin' ? 4 : 1, phase: 0 });
+        else {
+          // New effects begin at the playhead when it is inside the clip.
+          const base = l ? l.start : 0, end = l ? l.end : app.p.dur;
+          const from = app.t > base && app.t < end - .1 ? snapT(app.t) - base : 0;
+          list.push({ type, amount: 60, rate: type === 'spin' ? 4 : 1, phase: 0, from });
+        }
         refresh(); scheduleSave();
       },
     }));
   }
   wrap.append(chips);
+  const copy = el('button', { textContent: 'Copy effects', disabled: !list.length, onclick: () => { effectClipboard = JSON.stringify(list); buildInspector(); toast('Effects copied.'); } });
+  const paste = el('button', { textContent: 'Paste', disabled: !effectClipboard, onclick: () => {
+    commit();
+    const wanted = JSON.parse(effectClipboard).filter(b => !(screen ? LAYER_ONLY : SCREEN_ONLY).includes(b.type));
+    list.splice(0, list.length, ...wanted);
+    refresh(); scheduleSave();
+  } });
+  wrap.append(el('div', { className: 'chips' }, copy, paste));
   for (const b of list) {
     const card = el('div', { className: 'card' }, el('b', { textContent: b.type[0].toUpperCase() + b.type.slice(1) }));
     const slider = (label, key, min, max) => {
@@ -114,9 +128,10 @@ function behaviorSection(list, title) {
       return row(label, input('range', b[key], v => { b[key] = v; out.textContent = v; }, { min, max }), out);
     };
     if (b.type !== 'flip' && b.type !== 'spin') card.append(slider('Strength', 'amount', 0, 200));
-    if (b.type !== 'pop in' && b.type !== 'jitter') {
+    if (!['pop in', 'slide in', 'jitter', 'echo', 'deep fry', 'black & white', 'vignette', 'zoom in'].includes(b.type)) {
       card.append(row('Speed', select(RATES, b.rate, v => { b.rate = +v; })), slider('Timing', 'phase', -50, 50));
     }
+    card.append(...timingRows(b, l ? l.start : 0, l ? l.end : app.p.dur));
     wrap.append(card);
   }
   return wrap;
@@ -188,7 +203,7 @@ function videoControls(l) {
       commit();
       const a = newAudioLayer(l.asset, l.name + ' sound', buf.duration, {
         start: l.start, end: l.end, trim: l.trim, speed: l.speed, loop: l.loop,
-        fadeIn: l.fadeIn, fadeOut: l.fadeOut, bass: l.bass, reverb: l.reverb, gain: JSON.parse(JSON.stringify(l.gain)),
+        fadeIn: l.fadeIn, fadeOut: l.fadeOut, bass: l.bass, drive: l.drive, reverb: l.reverb, gain: JSON.parse(JSON.stringify(l.gain)),
       });
       app.p.layers.unshift(a);
       l.gain = { v: 0, keys: [] };
@@ -224,6 +239,7 @@ function jointSection(l) {
       row('Motion', select(MOTIONS.map(m => [m, m]), b.motion, v => { b.motion = v; })),
       row('Strength', input('range', b.amount, v => { b.amount = v; out.textContent = v; }, { min: 0, max: 200 }), out),
       row('Speed', select(RATES, b.rate, v => { b.rate = +v; })));
+    if (b.motion !== 'none') card.append(...timingRows(b, l.start, l.end));
     if (b.rot.keys.length) card.append(el('div', { className: 'chips' }, el('button', { textContent: 'Clear poses', onclick: () => { commit(); b.rot = { v: 0, keys: [] }; app.key = null; refresh(); scheduleSave(); } })));
     wrap.append(card);
   }
@@ -303,7 +319,11 @@ function buildInspector() {
         onclick: () => { commit(); setPivot(l, px, py); refresh(); scheduleSave(); },
       }));
     }
-    root.append(chips, behaviorSection(l.behaviors, 'Motions (synced to BPM)'));
+    root.append(chips,
+      el('h4', { textContent: 'One-click styles (start at playhead)' }),
+      el('div', { className: 'chips' }, ...Object.keys(STYLES).map(name => el('button', { textContent: name, onclick: () => applyStyle(l, name) })),
+        el('button', { textContent: 'Clear all', onclick: () => { commit(); l.behaviors = []; app.p.camera = []; refresh(); scheduleSave(); } })),
+      behaviorSection(l.behaviors, 'Effects', l));
   } else {
     const size = `${p.w}x${p.h}`;
     root.append(el('h4', { textContent: 'Video' }),

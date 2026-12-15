@@ -48,7 +48,10 @@ const PROPS = [
   ['sy', 'Stretch Y %', 100, 1], ['rot', 'Rotation', 0, .5], ['opacity', 'Opacity %', 100, .5],
 ];
 
-const BEHAVIORS = ['headbop', 'nod', 'sway', 'bounce', 'squash', 'zoom punch', 'shake', 'jitter', 'spin', 'flip', 'pop in', 'flash', 'rainbow'];
+const BEHAVIORS = ['headbop', 'nod', 'sway', 'bounce', 'squash', 'heartbeat', 'orbit', 'zoom punch', 'zoom in', 'shake', 'jitter', 'spin', 'flip', 'pop in', 'slide in', 'flash', 'rainbow', 'echo', 'invert', 'blur',
+  'glitch', 'rgb split', 'deep fry', 'black & white', 'vignette'];
+const SCREEN_ONLY = ['glitch', 'rgb split', 'deep fry', 'black & white', 'vignette'];
+const LAYER_ONLY = ['pop in', 'slide in', 'rainbow', 'flip', 'spin', 'echo'];
 const RATES = [[4, 'every 4 beats'], [2, 'every 2 beats'], [1, 'every beat'], [.5, 'twice a beat'], [.25, '4x a beat']];
 
 const noise = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
@@ -57,10 +60,16 @@ const noise = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return 
 const hitEnv = f => f < .18 ? EASES.out(f / .18) : 1 - EASES.smooth((f - .18) / .82);
 
 // Returns offsets that stack on top of the keyframed transform.
-function behaviorState(list, t, bpm, offset, layerStart = 0) {
-  const s = { dx: 0, dy: 0, rot: 0, s: 1, sx: 1, sy: 1, bright: 1, hue: 0 };
+function behaviorState(list, t, bpm, offset, layerStart = 0, layerEnd = Infinity) {
+  const s = { dx: 0, dy: 0, rot: 0, s: 1, sx: 1, sy: 1, bright: 1, hue: 0, alpha: 1, echo: 0, invert: 0, blur: 0, gray: 0, fry: 0, rgb: 0, glitch: 0, vignette: 0 };
   for (const b of list) {
-    const a = b.amount / 100;
+    const start = layerStart + (b.from || 0);
+    // Entrances keep the layer hidden until they begin.
+    if (t < start - 1e-6 && (b.type === 'pop in' || b.type === 'slide in')) { s.alpha = 0; continue; }
+    const level = fxLevel(b, t, layerStart, layerEnd);
+    const entrance = b.type === 'pop in' || b.type === 'slide in';
+    if (!level && !(entrance && t >= start)) continue;
+    const a = b.amount / 100 * (entrance ? 1 : level);
     const beat = (t - offset) * bpm / 60 / b.rate + (b.phase || 0) / 100;
     const n = Math.floor(beat), f = beat - n, env = hitEnv(f), side = ((n % 2) + 2) % 2 ? -1 : 1;
     switch (b.type) {
@@ -78,9 +87,21 @@ function behaviorState(list, t, bpm, offset, layerStart = 0) {
         s.dx += 45 * a * d * noise(k); s.dy += 45 * a * d * noise(k + 57); s.rot += 4 * a * d * noise(k + 99); break;
       }
       case 'jitter': { const k = Math.floor(t * 24); s.dx += 12 * a * noise(k + 3); s.dy += 12 * a * noise(k + 71); s.rot += 2 * a * noise(k + 13); break; }
-      case 'spin': s.rot += 360 * beat * (b.amount < 0 ? -1 : 1); break;
+      case 'spin': s.rot += 360 * (beat - (start - offset) * bpm / 60 / b.rate) * level; break;
       case 'flip': if (side < 0) s.sx *= -1; break;
-      case 'pop in': s.s *= Math.max(0, EASES.overshoot(clamp((t - layerStart) / (.15 + .3 * a), 0, 1))); break;
+      case 'heartbeat': s.s *= 1 + .18 * a * (env + (f > .25 ? hitEnv((f - .25) / .75) * .7 : 0)); break;
+      case 'orbit': s.dx += 90 * a * Math.cos(Math.PI * beat); s.dy += 90 * a * Math.sin(Math.PI * beat); break;
+      case 'zoom in': s.s *= 1 + .6 * a * EASES.smooth(clamp((t - start) / (b.dur || 4), 0, 1)); break;
+      case 'slide in': s.dx -= (1 - EASES.out(clamp((t - start) / (.15 + .6 * a), 0, 1))) * 1400; break;
+      case 'echo': s.echo = Math.max(s.echo, a); break;
+      case 'invert': if (side < 0) s.invert = Math.min(1, a * 1.7); break;
+      case 'blur': s.blur += 30 * a * Math.exp(-f * 5); break;
+      case 'glitch': s.glitch += a * (f < .35 ? 1 : .15); break;
+      case 'rgb split': s.rgb += 28 * a * (.3 + Math.exp(-f * 4)); break;
+      case 'deep fry': s.fry = Math.max(s.fry, a); break;
+      case 'black & white': s.gray = Math.min(1, a * 1.7); break;
+      case 'vignette': s.vignette = a; break;
+      case 'pop in': s.s *= Math.max(0, EASES.overshoot(clamp((t - start) / (.15 + .3 * a), 0, 1))); break;
       case 'flash': s.bright *= 1 + 1.6 * a * Math.exp(-f * 7); break;
       case 'rainbow': s.hue += 360 * beat * a; break;
     }

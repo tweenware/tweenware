@@ -220,6 +220,11 @@ function splitLayer() {
   if (l.type === 'video' || l.type === 'audio') c.trim = l.trim + (t - l.start) * l.speed;
   // A fade belongs to one end of the sound, so each half keeps only its own.
   if (l.gain) c.fadeIn = l.fadeOut = 0;
+  // Effects stay on the same moments: each half keeps the part that falls inside it.
+  const inside = (list, len) => list.filter(b => (b.from || 0) < len);
+  l.behaviors = inside(l.behaviors, t - l.start);
+  c.behaviors = c.behaviors.filter(b => b.dur == null || (b.from || 0) + b.dur > t - l.start);
+  for (const list of effectLists(c)) shiftEffects(list, t - l.start);
   app.p.layers.splice(app.p.layers.indexOf(l) + 1, 0, c);
   app.sel = c.id;
   refresh();

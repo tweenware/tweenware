@@ -40,12 +40,12 @@ function layerSize(l) {
 function layerState(p, l, t) {
   const v = {};
   for (const [k] of PROPS) v[k] = evalProp(l.props[k], t);
-  const b = behaviorState(l.behaviors, t, p.bpm, p.offset, l.start);
+  const b = behaviorState(l.behaviors, t, p.bpm, p.offset, l.start, l.end);
   const s = v.scale / 100 * b.s;
   return {
     x: v.x + b.dx, y: v.y + b.dy, rot: v.rot + b.rot,
     sx: s * v.sx / 100 * b.sx, sy: s * v.sy / 100 * b.sy,
-    alpha: clamp(v.opacity / 100, 0, 1), bright: b.bright, hue: b.hue,
+    alpha: clamp(v.opacity / 100, 0, 1) * b.alpha, bright: b.bright, hue: b.hue, echo: b.echo, invert: b.invert, blur: b.blur,
   };
 }
 
@@ -58,16 +58,18 @@ function layerSource(l) {
 
 const activeAt = (l, t) => l.visible && t >= l.start - 1e-6 && t < l.end - 1e-6;
 
-function drawLayer(ctx, p, l, t) {
+function drawLayer(ctx, p, l, t, ghost = 1) {
   const st = layerState(p, l, t);
+  // Echo: faded copies of where the layer was a moment ago, drawn underneath.
+  if (ghost === 1 && st.echo > 0) for (let i = 4; i > 0; i--) drawLayer(ctx, p, l, Math.max(l.start, t - i * .07), st.echo * (.55 - i * .1));
   const [w, h] = layerSize(l);
   ctx.save();
   ctx.translate(st.x, st.y);
   ctx.rotate(st.rot * Math.PI / 180);
   ctx.scale(st.sx, st.sy);
   ctx.translate(-l.px * w, -l.py * h);
-  ctx.globalAlpha = st.alpha;
-  if (st.bright !== 1 || st.hue) ctx.filter = `brightness(${st.bright}) hue-rotate(${st.hue}deg)`;
+  ctx.globalAlpha = clamp(st.alpha * ghost, 0, 1);
+  if (st.bright !== 1 || st.hue || st.invert || st.blur > .3) ctx.filter = `brightness(${st.bright}) hue-rotate(${st.hue}deg) invert(${st.invert}) blur(${st.blur * ctx.canvas.width / p.w}px)`;
   if (l.type === 'image' || l.type === 'video') {
     const src = layerSource(l);
     if (src && (l.rig?.length || l.key)) {
@@ -101,7 +103,7 @@ function drawSharp(ctx, p, t, k) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, p.w, p.h);
-  const cam = behaviorState(p.camera, t, p.bpm, p.offset);
+  const cam = behaviorState(p.camera, t, p.bpm, p.offset, 0, p.dur);
   ctx.save();
   ctx.translate(p.w / 2 + cam.dx, p.h / 2 + cam.dy);
   ctx.rotate(cam.rot * Math.PI / 180);
@@ -109,6 +111,7 @@ function drawSharp(ctx, p, t, k) {
   ctx.translate(-p.w / 2, -p.h / 2);
   for (const l of p.layers) if (l.type !== 'audio' && activeAt(l, t)) drawLayer(ctx, p, l, t);
   ctx.restore();
+  screenEffects(ctx, cam, t);
   if (cam.bright > 1.01) {
     ctx.fillStyle = `rgba(255,255,255,${clamp((cam.bright - 1) * .5, 0, .85)})`;
     ctx.fillRect(0, 0, p.w, p.h);

@@ -24,10 +24,16 @@ A small motion editor for headbops and tween edits. Plain HTML/JS in an Edge or 
 - To pose by hand: drag a white dot on the canvas, move the playhead, drag again.
 - Arms bend cleanly when there is a gap between arm and body. If they overlap, grab the arm as its own layer first.
 
+## Effects and timing
+- Every effect has its own bar on the timeline: drag it to move it, drag its ends to set start and stop.
+- Or type the times on the right, add ramp in / ramp out, or press **Start at playhead**.
+- **One-click styles** (Phonk, Chill, Chaos, Drop hit) start at the playhead, so park it on the drop first.
+- **Copy effects** and **Paste** move a setup from one layer to another.
+
 ## Sound
 Every song or sound effect is its own clip on the timeline: drag, trim, split, duplicate or mute it.
-Select one for volume (with keyframes), fade in and out, speed, loop, bass boost, reverb, and the
-**Slowed + reverb**, **Sped up** and **Bass boosted** presets. Videos have the same controls, and you can
+Select one for volume (with keyframes), fade in and out, speed, loop, bass boost, distortion, reverb, and the
+**Slowed + reverb**, **Sped up**, **Bass boosted** and **Deep fried** presets. Videos have the same controls, and you can
 pull their sound onto its own track.
 
 ## Video
@@ -55,4 +61,4 @@ GIF import, masks, blend modes, AI background removal (especially for busy video
 `index.html` and `site/` are the website. The app is in `app/`:
 `js/core.js` easing and motions, `js/render.js` drawing, `js/mp4.js` export, `js/app.js` state and files,
 `js/timeline.js`, `js/inspector.js`, `js/stage.js` canvas and cut-out, `js/start.js` demo and shortcuts,
-`js/media.js` video, `js/audio.js` sound, `js/rig.js` joints, `js/segment.js` magic cut.
+`js/media.js` video, `js/audio.js` sound, `js/fx.js` effect timing and styles, `js/rig.js` joints, `js/segment.js` magic cut.
