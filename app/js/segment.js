@@ -344,9 +344,9 @@ async function applyMagic() {
     const crop = document.createElement('canvas');
     crop.width = x1 - x0 + 1; crop.height = y1 - y0 + 1;
     crop.getContext('2d').drawImage(part, -x0, -y0);
-    const erase = document.getElementById('magicErase').checked;
+    const leave = document.getElementById('magicLeave').value;
     const partId = await addAsset(crop.toDataURL());
-    const restId = erase ? await addAsset(applyMask(img, mask, 'destination-out').toDataURL()) : null;
+    const restId = leave === 'keep' ? null : await addAsset(leaveBehind(img, mask, leave, 10 * Math.max(img.naturalWidth, img.naturalHeight) / 600).toDataURL());
     commit();
     addPiece(l, partId, x0, y0, crop.width, crop.height);
     if (restId) l.asset = restId;

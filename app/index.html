@@ -69,11 +69,19 @@
 </footer>
 
 <dialog id="cutDlg">
-  <h3>Cut out a part</h3>
-  <p>Draw around the head (or any part). It becomes its own layer with the pivot at the bottom.</p>
-  <canvas id="cutCanvas"></canvas>
+  <h3>Lasso cut</h3>
+  <p>Draw around the part. Left is what you pick, right is what stays behind.</p>
+  <div class="cutPair">
+    <canvas id="cutCanvas"></canvas>
+    <canvas id="cutAfter"></canvas>
+  </div>
+  <div class="dlgRow chips">
+    <label class="chk">Leave behind <select id="cutLeave"><option value="fill">Blurred background</option><option value="hole">Empty hole</option><option value="keep">Nothing (copy it)</option></select></label>
+    <label class="chk">Smooth edge <input type="range" id="cutSmooth" min="0" max="100" value="60"></label>
+    <label class="chk">Soft edge <input type="range" id="cutFeather" min="0" max="40" value="6"></label>
+    <label class="chk">Fill blur <input type="range" id="cutBlur" min="0" max="60" value="10"></label>
+  </div>
   <div class="dlgRow">
-    <label class="chk"><input type="checkbox" id="cutErase" checked> Remove it from the original</label>
     <label class="chk"><input type="checkbox" id="cutBop" checked> Add headbop</label>
     <div class="spacer"></div>
     <button id="cutReset">Redraw</button>
@@ -97,7 +105,7 @@
     <button id="magicReset">Start over</button>
   </div>
   <div class="dlgRow">
-    <label class="chk"><input type="checkbox" id="magicErase"> Cut grabbed part out of the original</label>
+    <label class="chk">Leave behind <select id="magicLeave"><option value="fill">Blurred background</option><option value="hole">Empty hole</option><option value="keep">Nothing (copy it)</option></select></label>
     <div class="spacer"></div>
     <button id="magicCancel">Cancel</button>
     <button id="magicOk" class="primary">Done</button>
@@ -136,6 +144,8 @@
 <input type="file" id="fProject" accept=".tween,.json" hidden>
 
 <script src="js/core.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/inpaint.js"></script>
 <script src="js/render.js"></script>
 <script src="js/media.js"></script>
 <script src="js/audio.js"></script>

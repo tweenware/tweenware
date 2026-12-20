@@ -18,7 +18,7 @@ function boneMotion(p, bone, t, layer) {
   let angle = evalProp(bone.rot, t), stretch = 1;
   const a = bone.amount / 100 * fxLevel(bone, t, layer.start, layer.end);
   const beat = (t - p.offset) * p.bpm / 60 / bone.rate, n = Math.floor(beat), f = beat - n;
-  const env = hitEnv(f), side = ((n % 2) + 2) % 2 ? -1 : 1, mirror = bone.b[0] < bone.a[0] ? 1 : -1;
+  const env = patternOn(n, bone) ? envelope(f, bone) : 0, side = ((n % 2) + 2) % 2 ? -1 : 1, mirror = bone.b[0] < bone.a[0] ? 1 : -1;
   switch (bone.motion) {
     case 'bop': angle += side * 16 * a * env; stretch -= .1 * a * env; break;
     case 'nod': stretch -= .22 * a * env; break;
@@ -57,9 +57,10 @@ function boneWeight(b, x, y) {
 
 const meshCache = {};
 function meshFor(l, w, h) {
-  const key = JSON.stringify([w, h, l.asset, l.rig?.map(b => [b.id, b.a, b.b, b.r, b.parent])]);
+  const dense = !!(l.rig?.length || hasWarp(l));
+  const key = JSON.stringify([w, h, l.asset, dense, l.rig?.map(b => [b.id, b.a, b.b, b.r, b.parent])]);
   if (meshCache[l.id]?.key === key) return meshCache[l.id];
-  const cells = l.rig?.length ? 72 : 1;
+  const cells = dense ? 72 : 1;
   const nx = Math.max(1, Math.round(cells * w / Math.max(w, h))), ny = Math.max(1, Math.round(cells * h / Math.max(w, h)));
   const bones = orderedBones(l.rig || []);
   const rest = new Float32Array((nx + 1) * (ny + 1) * 2), uv = new Float32Array(rest.length);
@@ -83,7 +84,7 @@ function meshFor(l, w, h) {
     }
   }
   // Skip empty cells, and draw moving parts over the still body.
-  const mask = l.type === 'image' && l.rig?.length ? alphaMask(images[l.asset]) : null;
+  const mask = l.type === 'image' && dense ? alphaMask(images[l.asset]) : null;
   const tris = [];
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
@@ -215,10 +216,10 @@ function textureFor(source) {
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // Bent and/or colour-keyed copy of a layer's picture. Returns the canvas plus its padding in image pixels.
-function warpLayer(p, l, t, source, w, h) {
+function warpLayer(p, l, t, source, w, h, warps = []) {
   if (!glProg) setupGl();
   const mesh = meshFor(l, w, h);
-  const pad = l.rig?.length ? Math.round(Math.max(w, h) * .35) : 0;
+  const pad = l.rig?.length || warps.length ? Math.round(Math.max(w, h) * .35) : 0;
   const k = Math.min(1, 1800 / Math.max(w + pad * 2, h + pad * 2));
   const cw = Math.max(1, Math.round((w + pad * 2) * k)), ch = Math.max(1, Math.round((h + pad * 2) * k));
   if (glCanvas.width !== cw || glCanvas.height !== ch) { glCanvas.width = cw; glCanvas.height = ch; }
@@ -234,6 +235,7 @@ function warpLayer(p, l, t, source, w, h) {
       ox += wt * (m.a * x + m.c * y + m.e - x);
       oy += wt * (m.b * x + m.d * y + m.f - y);
     }
+    for (const wf of warps) { const [wx, wy] = wf(x, y, w, h); ox += wx; oy += wy; }
     pos[v * 2] = (ox + pad) / (w + pad * 2) * 2 - 1;
     pos[v * 2 + 1] = 1 - (oy + pad) / (h + pad * 2) * 2;
   }

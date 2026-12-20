@@ -62,3 +62,7 @@ GIF import, masks, blend modes, AI background removal (especially for busy video
 `js/core.js` easing and motions, `js/render.js` drawing, `js/mp4.js` export, `js/app.js` state and files,
 `js/timeline.js`, `js/inspector.js`, `js/stage.js` canvas and cut-out, `js/start.js` demo and shortcuts,
 `js/media.js` video, `js/audio.js` sound, `js/fx.js` effect timing and styles, `js/rig.js` joints, `js/segment.js` magic cut.
+
+## Lasso cut and effects (update)
+- Lasso cut leaves a blurred copy of the surroundings behind (or a hole, or nothing), with smooth-edge, soft-edge and fill-blur sliders and a live preview.
+- 43 effects, each with its own settings, a feel (Snappy, Bouncy, Elastic, Heavy, Soft, Custom), beat patterns, on/off and reset. Save your own styles.

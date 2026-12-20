@@ -177,18 +177,46 @@ stage.onwheel = e => {
 
 // ---------- cut out ----------
 const cut = { layer: null, pts: [], k: 1 };
-const cutCanvas = $('cutCanvas');
+const cutCanvas = $('cutCanvas'), cutAfter = $('cutAfter');
+
+// Slider values are relative to a 600px picture so they feel the same on any size.
+function cutOptions(W, H) {
+  const ref = Math.max(W, H), u = ref / 600;
+  return { smooth: +$('cutSmooth').value, feather: +$('cutFeather').value * u, blur: +$('cutBlur').value * u, mode: $('cutLeave').value, ref };
+}
 
 function paintCut() {
   const g = cutCanvas.getContext('2d');
   g.clearRect(0, 0, cutCanvas.width, cutCanvas.height);
   g.drawImage(images[cut.layer.asset], 0, 0, cutCanvas.width, cutCanvas.height);
-  if (!cut.pts.length) return;
-  g.beginPath();
-  cut.pts.forEach(([x, y], i) => i ? g.lineTo(x * cut.k, y * cut.k) : g.moveTo(x * cut.k, y * cut.k));
-  g.closePath();
-  g.fillStyle = '#7c5cff44'; g.fill();
-  g.strokeStyle = '#22d3ee'; g.lineWidth = 2; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
+  if (cut.pts.length) {
+    const [W, H] = layerSize(cut.layer);
+    g.beginPath();
+    smoothPath(cut.pts, +$('cutSmooth').value, Math.max(W, H)).forEach(([x, y], i) => i ? g.lineTo(x * cut.k, y * cut.k) : g.moveTo(x * cut.k, y * cut.k));
+    g.closePath();
+    g.fillStyle = '#7c5cff44'; g.fill();
+    g.strokeStyle = '#22d3ee'; g.lineWidth = 2; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
+  }
+  paintAfter();
+}
+
+// What stays behind, computed on a small copy so the sliders respond right away.
+let afterTimer = 0;
+function paintAfter() {
+  cancelAnimationFrame(afterTimer);
+  afterTimer = requestAnimationFrame(() => {
+    const [W, H] = layerSize(cut.layer), k = Math.min(1, 320 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+    cutAfter.width = cutCanvas.width; cutAfter.height = cutCanvas.height;
+    const g = cutAfter.getContext('2d'), small = mkCanvas(w, h);
+    small.getContext('2d').drawImage(images[cut.layer.asset], 0, 0, w, h);
+    let shown = small;
+    if (cut.pts.length > 2) {
+      const o = cutOptions(w, h), pts = smoothPath(cut.pts.map(p => [p[0] * k, p[1] * k]), o.smooth, o.ref);
+      shown = leaveBehind(small, lassoMask(w, h, pts, o.feather), o.mode, o.blur);
+    }
+    g.clearRect(0, 0, cutAfter.width, cutAfter.height);
+    g.drawImage(shown, 0, 0, cutAfter.width, cutAfter.height);
+  });
 }
 
 function openCutout() {
@@ -198,11 +226,11 @@ function openCutout() {
   cut.layer = l;
   cut.pts = [];
   const [w, h] = layerSize(l);
-  cut.k = Math.min(innerWidth * .8 / w, innerHeight * .62 / h, 3);
+  cut.k = Math.min(innerWidth * .4 / w, innerHeight * .5 / h, 3);
   cutCanvas.width = Math.round(w * cut.k);
   cutCanvas.height = Math.round(h * cut.k);
-  paintCut();
   $('cutDlg').showModal();
+  paintCut();
 }
 
 cutCanvas.onpointerdown = e => {
@@ -214,37 +242,20 @@ cutCanvas.onpointerdown = e => {
   cut.pts = [at(e)];
   drag(e, ev => { cut.pts.push(at(ev)); paintCut(); });
 };
+for (const id of ['cutSmooth', 'cutFeather', 'cutBlur', 'cutLeave']) $(id).oninput = () => paintCut();
 
 async function applyCut() {
-  const l = cut.layer, pts = cut.pts;
-  if (pts.length < 3) return toast('Draw around the part first.');
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const x = Math.floor(Math.min(...xs)), y = Math.floor(Math.min(...ys));
-  const w = Math.ceil(Math.max(...xs)) - x, h = Math.ceil(Math.max(...ys)) - y;
-  if (w < 4 || h < 4) return toast('That area is too small.');
-  const img = images[l.asset];
-  const path = (g, ox, oy) => {
-    g.beginPath();
-    pts.forEach(([a, b], i) => i ? g.lineTo(a - ox, b - oy) : g.moveTo(a - ox, b - oy));
-    g.closePath();
-  };
-  const part = el('canvas', { width: w, height: h });
-  const pg = part.getContext('2d');
-  path(pg, x, y); pg.clip();
-  pg.drawImage(img, -x, -y);
-  const partId = await addAsset(part.toDataURL());
-  let restId = null;
-  if ($('cutErase').checked) {
-    const rest = el('canvas', { width: img.naturalWidth, height: img.naturalHeight });
-    const rg = rest.getContext('2d');
-    rg.drawImage(img, 0, 0);
-    rg.globalCompositeOperation = 'destination-out';
-    path(rg, 0, 0); rg.fill();
-    restId = await addAsset(rest.toDataURL());
-  }
+  const l = cut.layer;
+  if (cut.pts.length < 3) return toast('Draw around the part first.');
+  const img = images[l.asset], [W, H] = layerSize(l), o = cutOptions(W, H);
+  const pts = smoothPath(cut.pts, o.smooth, o.ref), mask = lassoMask(W, H, pts, o.feather);
+  const piece = takePiece(img, mask, pts, o.feather);
+  if (piece.w < 4 || piece.h < 4) return toast('That area is too small.');
+  const partId = await addAsset(piece.canvas.toDataURL());
+  const restId = o.mode === 'keep' ? null : await addAsset(leaveBehind(img, mask, o.mode, o.blur).toDataURL());
   commit();
-  const piece = addPiece(l, partId, x, y, w, h);
-  if ($('cutBop').checked) piece.behaviors = [{ type: 'headbop', amount: 60, rate: 1, phase: 0 }];
+  const added = addPiece(l, partId, piece.x, piece.y, piece.w, piece.h);
+  if ($('cutBop').checked) added.behaviors = [newEffect('headbop')];
   if (restId) l.asset = restId;
   $('cutDlg').close();
   refresh();
