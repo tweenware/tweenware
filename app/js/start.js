@@ -198,7 +198,7 @@ new ResizeObserver(() => draw()).observe($('stageWrap'));
   const here = decodeURIComponent(location.pathname.replace(/^\//, '')).replace(/\/index\.html$/, '').replace(/\//g, '\\');
   const cfg = JSON.stringify({ mcpServers: { tweenware: { command: 'powershell', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', here + '\\mcp\\server.ps1', '-Stdio'] } } }, null, 2);
   $('aiCfg').textContent = cfg;
-  $('bAI').onclick = () => { $('aiOn').checked = aiState.on; aiStatus(); $('aiDlg').showModal(); if (!aiState.connected) aiProbe(true); };
+  $('bAI').onclick = () => { $('aiOn').checked = aiState.on; aiStatus(); $('aiDlg').showModal(); if (!aiState.connected) aiProbe(true); if (location.protocol === 'file:' && !localStorage.getItem('tweenware.localModel')) localAiFindModel(); };
   $('aiOn').onchange = e => { localStorage.setItem('tweenware.ai', e.target.checked ? 'on' : 'off'); aiToggle(e.target.checked); };
   $('aiCopyPrompt').onclick = () => { navigator.clipboard.writeText(aiPrompt()); toast('Copied. Paste it into your AI chat.'); };
   $('aiRunReply').onclick = async () => { $('aiReport').textContent = await aiRunPasted($('aiReply').value); refresh(); scheduleSave(); };
@@ -206,6 +206,22 @@ new ResizeObserver(() => draw()).observe($('stageWrap'));
     const c = document.createElement('canvas'); c.width = 720; c.height = Math.round(720 * app.p.h / app.p.w);
     renderFrame(c, app.p, app.t, 1);
     c.toBlob(b => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(() => toast('Picture copied. Paste it into the chat.'), () => toast('Could not copy the picture.')));
+  };
+  if (location.protocol !== 'file:') $('localAiPanel').hidden = true;
+  $('localAiModel').value = localStorage.getItem('tweenware.localModel') || 'qwen3:4b';
+  function localAiFindModel() {
+    fetch(`http://127.0.0.1:${AI_PORT}/bridge/local-models`).then(r => r.json()).then(data => {
+      const installed = (data.models || []).map(m => m.name);
+      const match = ['qwen3.5:4b', 'qwen3:4b', 'llama3.1:8b'].find(m => installed.includes(m));
+      if (match && !localStorage.getItem('tweenware.localModel')) $('localAiModel').value = match;
+    }).catch(() => {});
+  }
+  if (!localStorage.getItem('tweenware.localModel') && location.protocol === 'file:') localAiFindModel();
+  $('localAiSend').onclick = async () => {
+    $('localAiSend').disabled = true;
+    try { $('localAiStatus').textContent = await localAiAsk(); }
+    catch (e) { $('localAiStatus').textContent = e.message || String(e); }
+    finally { $('localAiSend').disabled = false; }
   };
   $('aiClose').onclick = () => $('aiDlg').close();
   $('aiCopy').onclick = () => { navigator.clipboard.writeText($('aiSay').textContent); toast('Copied. Paste it to your AI.'); };

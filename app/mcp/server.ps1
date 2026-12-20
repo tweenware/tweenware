@@ -107,6 +107,24 @@ $handler = {
     if ($path.StartsWith('/bridge/')) {
       # Only the editor (a local file or the Tweenware site) may use the bridge.
       if ($origin -and $origin -ne 'null' -and $origin -ne 'https://tweenware.github.io') { return Send 403 '{"error":"forbidden"}' }
+      if ($path -eq '/bridge/local-models' -or $path -eq '/bridge/local-chat') {
+        if ($origin -ne 'null') { return Send 403 '{"error":"Desktop app only"}' }
+        try {
+          $client = New-Object Net.WebClient
+          $client.Proxy = $null
+          $client.Encoding = [Text.Encoding]::UTF8
+          if ($path -eq '/bridge/local-models' -and $req.HttpMethod -eq 'GET') {
+            return Send 200 ($client.DownloadString('http://127.0.0.1:11434/api/tags'))
+          }
+          if ($path -eq '/bridge/local-chat' -and $req.HttpMethod -eq 'POST') {
+            $client.Headers['Content-Type'] = 'application/json'
+            return Send 200 ($client.UploadString('http://127.0.0.1:11434/api/chat', 'POST', (ReadBody)))
+          }
+          return Send 405 '{"error":"Method not allowed"}'
+        } catch {
+          return Send 502 ($js.Serialize(@{ error = "Could not contact Ollama. Ensure it is running and the selected model is installed. $($_.Exception.Message)" }))
+        } finally { if ($client) { $client.Dispose() } }
+      }
       if ($path -eq '/bridge/events') {
         $res.StatusCode = 200; $res.ContentType = 'text/event-stream'; $res.SendChunked = $true
         $res.Headers['Cache-Control'] = 'no-cache'

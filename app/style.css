@@ -125,3 +125,5 @@ body.dragging #stageWrap{outline:2px dashed var(--accent);outline-offset:-8px}
 #bAI.on{background:#22d3ee33;border-color:#22d3ee}
 #aiReply{width:100%;background:#0008;color:inherit;border:1px solid #fff2;border-radius:6px;padding:6px;font:12px monospace}
 #aiReport{white-space:pre-wrap;font-size:12px}
+
+#localAiRequest{display:block;width:100%;margin:8px 0;background:#0008;color:inherit;border:1px solid #fff2;border-radius:6px;padding:8px}#localAiStatus{white-space:pre-wrap;font:12px inherit;max-height:150px;overflow:auto}

@@ -69,3 +69,9 @@ GIF import, masks, blend modes, AI background removal (especially for busy video
 
 ## AI link (MCP)
 Connect any MCP-capable AI so it can edit your project and see the result. Nothing to install, it starts with the app. See `app/mcp/README.md`.
+
+## Optional Local AI
+
+After installing Tweenware, run `Install Local AI.cmd` to install Ollama if needed and download Qwen3 4B (about 2.5 GB). This setup needs an internet connection. Once installed, open Tweenware, choose **Connect AI**, and ask in **Local AI**. The assistant and model run on your computer. Existing Ollama users can select Qwen3 4B, Qwen3.5 4B, or Llama 3.1 8B. Start Ollama if it is not running.
+
+Local AI uses the editor's existing tools and project information. It is prompted for Tweenware, not fine-tuned. Check the result and use Ctrl+Z to undo individual changes. The assistant does not currently inspect rendered frames. The browser-hosted editor does not offer Local AI.
