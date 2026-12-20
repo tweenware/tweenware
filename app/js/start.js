@@ -192,3 +192,25 @@ new ResizeObserver(() => draw()).observe($('stageWrap'));
   if (location.search.includes('selftest')) return;
   if (!await loadAutosave()) await loadDemo();
 })();
+
+// ---------- AI link ----------
+{
+  const here = decodeURIComponent(location.pathname.replace(/^\//, '')).replace(/\/index\.html$/, '').replace(/\//g, '\\');
+  const cfg = JSON.stringify({ mcpServers: { tweenware: { command: 'powershell', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', here + '\\mcp\\server.ps1', '-Stdio'] } } }, null, 2);
+  $('aiCfg').textContent = cfg;
+  $('bAI').onclick = () => { $('aiOn').checked = aiState.on; aiStatus(); $('aiDlg').showModal(); if (!aiState.connected) aiProbe(true); };
+  $('aiOn').onchange = e => { localStorage.setItem('tweenware.ai', e.target.checked ? 'on' : 'off'); aiToggle(e.target.checked); };
+  $('aiCopyPrompt').onclick = () => { navigator.clipboard.writeText(aiPrompt()); toast('Copied. Paste it into your AI chat.'); };
+  $('aiRunReply').onclick = async () => { $('aiReport').textContent = await aiRunPasted($('aiReply').value); refresh(); scheduleSave(); };
+  $('aiCopyFrame').onclick = async () => {
+    const c = document.createElement('canvas'); c.width = 720; c.height = Math.round(720 * app.p.h / app.p.w);
+    renderFrame(c, app.p, app.t, 1);
+    c.toBlob(b => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(() => toast('Picture copied. Paste it into the chat.'), () => toast('Could not copy the picture.')));
+  };
+  $('aiClose').onclick = () => $('aiDlg').close();
+  $('aiCopy').onclick = () => { navigator.clipboard.writeText($('aiSay').textContent); toast('Copied. Paste it to your AI.'); };
+  $('aiCopyCfg').onclick = () => { navigator.clipboard.writeText(cfg); toast('Setup copied.'); };
+  // The desktop app links itself when the AI link is running. The website version waits until you press the button.
+  if (location.protocol === 'file:' && localStorage.getItem('tweenware.ai') !== 'off') aiProbe();
+  else if (localStorage.getItem('tweenware.ai') === 'on') aiProbe();
+}

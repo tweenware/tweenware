@@ -14,7 +14,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-powershell -NoProfile -Command "$edge = @(\"${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe\", \"$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe\", \"$env:ProgramFiles\Google\Chrome\Application\chrome.exe\", \"${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe\", \"$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe\") | Where-Object { Test-Path $_ } | Select-Object -First 1; if (-not $edge) { Write-Host 'Microsoft Edge or Google Chrome is needed.'; exit 1 }; $dest = Join-Path $env:LOCALAPPDATA 'Tweenware'; $url = ([Uri](Join-Path $dest 'index.html')).AbsoluteUri; $shell = New-Object -ComObject WScript.Shell; foreach ($dir in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) { $s = $shell.CreateShortcut((Join-Path $dir 'Tweenware.lnk')); $s.TargetPath = $edge; $s.Arguments = '--app=' + [char]34 + $url + [char]34; $s.IconLocation = Join-Path $dest 'icon.ico'; $s.WorkingDirectory = $dest; $s.Save() }"
+powershell -NoProfile -Command "$dest = Join-Path $env:LOCALAPPDATA 'Tweenware'; $shell = New-Object -ComObject WScript.Shell; foreach ($dir in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) { $s = $shell.CreateShortcut((Join-Path $dir 'Tweenware.lnk')); $s.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $s.Arguments = [char]34 + (Join-Path $dest 'launch.vbs') + [char]34; $s.IconLocation = Join-Path $dest 'icon.ico'; $s.WorkingDirectory = $dest; $s.Save() }"
 if errorlevel 1 (
   pause
   exit /b 1

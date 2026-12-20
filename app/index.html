@@ -21,6 +21,7 @@
   <button id="bRedo" title="Redo (Ctrl+Y)">↷</button>
   <button id="bPng">Save frame</button>
   <select id="fps" title="Frames per second of the exported video"><option value="30">30 fps</option><option value="60">60 fps</option></select>
+  <button id="bAI" title="Let an AI edit this project through MCP">Connect AI</button>
   <button id="bExport" class="primary">Export MP4</button>
 </header>
 
@@ -131,6 +132,28 @@
   </div>
 </dialog>
 
+<dialog id="aiDlg">
+  <h3>Connect an AI</h3>
+  <p id="aiStatus">Off.</p>
+  <label class="chk"><input type="checkbox" id="aiOn"> Let an AI edit this project</label>
+  <p><b>Easiest:</b> open your AI app on this PC and tell it:</p>
+  <pre id="aiSay">Connect to Tweenware. Read http://127.0.0.1:7777 and follow it.</pre>
+  <p class="note">Tweenware starts its AI link by itself when you open it from the Tweenware shortcut. Nothing to install.</p>
+  <details><summary>Website AI (Gemini, ChatGPT, claude.ai...): copy and paste</summary>
+    <p>Websites can't connect to your PC, but this works with any chatbot, nothing to set up:</p>
+    <p>1. <button id="aiCopyPrompt">Copy for AI</button> then paste it into the chat and say what you want after it.</p>
+    <p>2. Paste the AI's reply here and run it:</p>
+    <textarea id="aiReply" rows="4" placeholder="Paste the AI's reply here"></textarea>
+    <div class="dlgRow"><button id="aiRunReply" class="primary">Run it</button><button id="aiCopyFrame">Copy a picture of this frame</button></div>
+    <pre id="aiReport"></pre>
+  </details>
+  <details><summary>AI apps that need a setup entry</summary>
+    <p>Takes a URL: <code>http://127.0.0.1:7777/mcp</code></p>
+    <p>Starts a program (Claude Desktop and others):</p><pre id="aiCfg"></pre>
+  </details>
+  <div class="dlgRow"><button id="aiCopy">Copy message</button><button id="aiCopyCfg">Copy setup</button><div class="spacer"></div><button id="aiClose" class="primary">Done</button></div>
+</dialog>
+
 <dialog id="expDlg">
   <h3>Exporting</h3>
   <progress id="expBar" max="1" value="0"></progress>
@@ -157,6 +180,7 @@
 <script src="js/timeline.js"></script>
 <script src="js/inspector.js"></script>
 <script src="js/stage.js"></script>
+<script src="js/agent.js"></script>
 <script src="js/start.js"></script>
 </body>
 </html>

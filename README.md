@@ -66,3 +66,6 @@ GIF import, masks, blend modes, AI background removal (especially for busy video
 ## Lasso cut and effects (update)
 - Lasso cut leaves a blurred copy of the surroundings behind (or a hole, or nothing), with smooth-edge, soft-edge and fill-blur sliders and a live preview.
 - 43 effects, each with its own settings, a feel (Snappy, Bouncy, Elastic, Heavy, Soft, Custom), beat patterns, on/off and reset. Save your own styles.
+
+## AI link (MCP)
+Connect any MCP-capable AI so it can edit your project and see the result. Nothing to install, it starts with the app. See `app/mcp/README.md`.

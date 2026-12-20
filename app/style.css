@@ -119,3 +119,9 @@ body.dragging #stageWrap{outline:2px dashed var(--accent);outline-offset:-8px}
 .fxbar.g-Screen{background:#ff3d8140;border-color:#ff7aa8}
 .fxbar.g-Entrance{background:#3d8aff40;border-color:#7aaeff}
 .fxbar.off{opacity:.35}
+
+.aiSteps{padding-left:18px;line-height:1.5;max-width:560px;font-size:13px}
+.aiSteps pre{background:#0008;padding:8px;border-radius:6px;overflow:auto;font-size:11px}
+#bAI.on{background:#22d3ee33;border-color:#22d3ee}
+#aiReply{width:100%;background:#0008;color:inherit;border:1px solid #fff2;border-radius:6px;padding:6px;font:12px monospace}
+#aiReport{white-space:pre-wrap;font-size:12px}
