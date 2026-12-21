@@ -146,7 +146,45 @@ fx('bulge', 'Warp', 'layer', [R('strength', 'Strength %', -100, 100, 40), R('rad
     });
   }, { amount: 100, warp: true, hit: true });
 
+// ---- 3D and shape ----
+fx('stretch', 'Warp', 'both', [R('x', 'Wide %', 20, 300, 130), R('y', 'Tall %', 20, 300, 100), K('pulse', 'Pulse on the beat', false)],
+  (s, c) => { const m = c.a * (c.P.pulse ? c.env : 1); s.sx *= 1 + (c.P.x / 100 - 1) * m; s.sy *= 1 + (c.P.y / 100 - 1) * m; }, { amount: 100, hit: true });
+fx('3d tilt', 'Warp', 'layer', [R('turn', 'Turn left/right °', -75, 75, 25), R('lean', 'Lean up/down °', -75, 75, 8), R('swing', 'Swing °', 0, 60, 8), R('speed', 'Swing speed', 0, 3, .5, .1), R('depth', 'Depth', 1, 6, 2, .1)],
+  (s, c) => {
+    const { P, a, beat } = c, sw = P.swing * Math.sin(beat * P.speed * Math.PI);
+    const ry = (P.turn + sw) * a * Math.PI / 180, rx = (P.lean + sw * .4) * a * Math.PI / 180;
+    s.warps.push((x, y, w, h) => {
+      const X = x - w / 2, Y = y - h / 2, D = P.depth * Math.max(w, h), z = X * Math.sin(ry);
+      const f = D / Math.max(D * .25, D + Y * Math.sin(rx) + z * Math.cos(rx));
+      return [X * Math.cos(ry) * f - X, (Y * Math.cos(rx) - z * Math.sin(rx)) * f - Y];
+    });
+  }, { amount: 100, warp: true });
+fx('curve', 'Warp', 'layer', [R('bend', 'Bend %', -60, 60, 14), S('axis', 'Curve', [['h', 'Across'], ['v', 'Up and down'], ['both', 'Both (bubble)']], 'both')],
+  (s, c) => {
+    const k = c.P.bend / 100 * c.a, axis = c.P.axis;
+    s.warps.push((x, y, w, h) => {
+      const u = x / w * 2 - 1, v = y / h * 2 - 1;
+      return [axis !== 'h' ? u * k * (1 - v * v) * w / 2 : 0, axis !== 'v' ? v * k * (1 - u * u) * h / 2 : 0];
+    });
+  }, { amount: 100, warp: true });
+fx('skew', 'Warp', 'layer', [R('x', 'Slant sideways %', -100, 100, 25), R('y', 'Slant up/down %', -100, 100, 0), K('pulse', 'Pulse on the beat', false)],
+  (s, c) => { const m = c.a * (c.P.pulse ? c.env : 1) / 100; s.warps.push((x, y, w, h) => [(h / 2 - y) * c.P.x * m, (x - w / 2) * c.P.y * m]); }, { amount: 100, warp: true, hit: true });
+fx('twirl', 'Warp', 'layer', [R('angle', 'Twist °', -360, 360, 90), K('pulse', 'Pulse on the beat', true)],
+  (s, c) => {
+    const k = c.P.angle * c.a * (c.P.pulse ? c.env : 1) * Math.PI / 180;
+    s.warps.push((x, y, w, h) => {
+      const X = x - w / 2, Y = y - h / 2, t = k * (1 - smoothstep(Math.hypot(X / w, Y / h) * 2));
+      return [X * Math.cos(t) - Y * Math.sin(t) - X, X * Math.sin(t) + Y * Math.cos(t) - Y];
+    });
+  }, { amount: 100, warp: true, hit: true });
+
 // ---- Whole-screen looks ----
+fx('lens', 'Screen', 'screen', [R('bulge', 'Fisheye %', -50, 50, 12), R('fringe', 'Color fringe', 0, 100, 35), R('edge', 'Blurry edges', 0, 100, 30), R('zoom', 'Zoom %', 80, 150, 100), K('pulse', 'Pulse on the beat', false)],
+  (s, c) => { s.post.push({ type: 'lens', P: c.P, amt: c.a * (c.P.pulse ? .4 + .6 * c.env : 1) }); }, { amount: 100, hit: true });
+fx('blur border', 'Screen', 'screen', [R('size', 'Picture size %', 40, 98, 86), R('blur', 'Blur px', 0, 100, 30), R('dim', 'Darken %', 0, 90, 30)],
+  (s, c) => { s.post.push({ type: 'border', P: c.P, amt: Math.min(1, c.a) }); }, { amount: 100 });
+
+// ---- Whole-screen looks (classic) ----
 fx('glitch', 'Screen', 'screen', [R('blocks', 'Slices', 2, 30, 9), R('size', 'Slice height %', 1, 25, 7), R('shift', 'Shift %', 0, 50, 14), R('speed', 'Changes per second', 2, 40, 18), MODE, K('bars', 'Color bars', false)],
   (s, c) => { s.post.push({ type: 'glitch', P: c.P, amt: c.a * (c.P.mode === 'beat' ? (c.f < .35 ? 1 : .15) : 1) }); }, { hit: true });
 fx('rgb split', 'Screen', 'screen', [R('distance', 'Distance px', 0, 100, 28), R('angle', 'Angle °', 0, 360, 0), K('radial', 'From the center', false), MODE],

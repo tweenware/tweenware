@@ -376,7 +376,8 @@ function buildInspector() {
           el('button', { textContent: '★ ' + name, onclick: () => applyStyle(l, name) }),
           el('button', { textContent: '✕', title: 'Delete this style', onclick: () => deleteStyle(name) }))),
         el('button', { textContent: '+ Save my effects as a style', onclick: () => saveStyle(l) })),
-      behaviorSection(l.behaviors, 'Effects', l));
+      behaviorSection(l.behaviors, 'Effects', l),
+      behaviorSection(app.p.camera, 'Whole-video effects (lens, vignette, stretch…)'));
   } else {
     const size = `${p.w}x${p.h}`;
     root.append(el('h4', { textContent: 'Video' }),

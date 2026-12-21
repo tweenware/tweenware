@@ -42,6 +42,41 @@ function copyFrame(canvas) {
   fxCanvas.getContext('2d').drawImage(canvas, 0, 0);
 }
 
+// Fisheye, colour fringing and soft edges in one GPU pass.
+let lensCache;
+function lensGL() {
+  if (lensCache !== undefined) return lensCache;
+  const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { preserveDrawingBuffer: true });
+  if (!gl) return lensCache = null;
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x, -p.y) * .5 + .5; gl_Position = vec4(p, 0., 1.); }'));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `precision mediump float; varying vec2 v; uniform sampler2D tex; uniform float bulge, fringe, edge, zoom;
+    vec3 tap(vec2 c, float s) { vec2 q = c * s + .5; return texture2D(tex, q).rgb * step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.); }
+    void main(){
+      vec2 c = (v - .5) / zoom;
+      float r = dot(c, c) * 2.;
+      float s = (1. + bulge * 2. * r) / (1. + max(bulge, 0.) * .5);
+      vec3 sum = vec3(0.);
+      for (int i = 0; i < 6; i++) {
+        float j = s * (1. + (float(i) / 5. - .5) * edge * r);
+        sum += vec3(tap(c, j * (1. + fringe * (.4 + r))).r, tap(c, j).g, tap(c, j * (1. - fringe * (.4 + r))).b);
+      }
+      gl_FragColor = vec4(sum / 6., 1.);
+    }`));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const at = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(at);
+  gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  return lensCache = { canvas, gl, u: n => gl.getUniformLocation(prog, n) };
+}
+
 const POST = {
   flash(ctx, it, W, H) { ctx.fillStyle = it.color; ctx.globalAlpha = it.alpha; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; },
   glitch(ctx, it, W, H, k, t) {
@@ -144,6 +179,28 @@ const POST = {
     if (m === 'top' || m === 'quad') half(false, true, 0, 0, W, H / 2);
     if (m === 'bottom') half(false, true, 0, H / 2, W, H / 2);
   },
+  lens(ctx, it, W, H) {
+    const L = lensGL();
+    if (!L) return;
+    const { gl, canvas, u } = L, { P, amt } = it;
+    canvas.width = W; canvas.height = H;
+    gl.viewport(0, 0, W, H);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
+    gl.uniform1f(u('bulge'), P.bulge / 100 * amt);
+    gl.uniform1f(u('fringe'), P.fringe / 100 * .03 * amt);
+    gl.uniform1f(u('edge'), P.edge / 100 * .06 * amt);
+    gl.uniform1f(u('zoom'), P.zoom / 100);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    ctx.drawImage(canvas, 0, 0);
+  },
+  border(ctx, it, W, H) {
+    const { P, amt } = it, k = 1 - (1 - P.size / 100) * amt;
+    copyFrame(ctx.canvas);
+    ctx.filter = `blur(${P.blur * W / 1080}px) brightness(${1 - P.dim / 100})`;
+    ctx.drawImage(fxCanvas, -W * .1, -H * .1, W * 1.2, H * 1.2);
+    ctx.filter = 'none';
+    ctx.drawImage(fxCanvas, W * (1 - k) / 2, H * (1 - k) / 2, W * k, H * k);
+  },
   letterbox(ctx, it, W, H) {
     const bar = H * it.P.height / 100 * it.amt;
     ctx.fillStyle = '#000';
@@ -186,6 +243,10 @@ const STYLES = {
   'Drop hit': {
     layer: [mk('nod', 100, 1, { feel: 'Heavy' })],
     screen: [mk('flash', 80, 4, { dur: .6 }), mk('zoom punch', 100, 1, { feel: 'Bouncy' }), mk('shake', 90, 1, { rampOut: 1.5, dur: 3 }), mk('rgb split', 70, 1, { dur: 1.5 })],
+  },
+  '3D cards': {
+    layer: [mk('3d tilt', 100, 4), mk('curve', 100), mk('float', 70, 4), mk('glow', 70, 1, { p: { color: '#5a7dff', size: 30, pulse: false } })],
+    screen: [mk('lens', 100, 1, { p: { fringe: 55 } }), mk('bloom', 70, 1, { p: { strength: 50, threshold: 70 } }), mk('vignette', 90), mk('color', 100, 1, { p: { sat: 135, contrast: 115 } })],
   },
   'Retro VHS': {
     layer: [mk('jitter', 40)],
